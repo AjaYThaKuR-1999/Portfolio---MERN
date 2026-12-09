@@ -61,3 +61,4 @@ A focused, module-by-module roadmap for the portfolio backend (`Node.js + TypeSc
 - **2026-12-09**: Removed `ApiError.ts` as well; controllers and services use explicit `try / catch` directly with a minimal `error.middleware.ts` and direct `app` export from `app.ts`.
 - **2026-12-10**: Completed Projects module ahead of Analytics; updated `RULES.md` to standardize arrow-function controllers.
 - **2026-12-10**: Switched frontend project views to live MongoDB APIs; deferred project image migration (Cloudflare R2 vs AWS S3) to Module 6.
+- **2026-12-10**: Added GitHub Actions CI workflow ([ci.yml](../.github/workflows/ci.yml)) to run `client` build and `server` typecheck/build on pushes and PRs to `main`.
