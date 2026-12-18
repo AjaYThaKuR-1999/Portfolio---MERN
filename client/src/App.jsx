@@ -5,9 +5,9 @@ import ProjectDetailPage from './pages/ProjectDetailPage';
 import AdminLoginPage from './pages/AdminLoginPage';
 import AdminLayout from './pages/admin/AdminLayout';
 import AdminOverview from './pages/admin/AdminOverview';
+import AdminProfile from './pages/admin/AdminProfile';
 import AdminProjects from './pages/admin/AdminProjects';
-import AdminExperience from './pages/admin/AdminExperience';
-import AdminSettings from './pages/admin/AdminSettings';
+import AdminInquiries from './pages/admin/AdminInquiries';
 import ProtectedRoute from './components/common/ProtectedRoute';
 
 export default function App() {
@@ -29,9 +29,9 @@ export default function App() {
         }
       >
         <Route index element={<AdminOverview />} />
+        <Route path="profile" element={<AdminProfile />} />
         <Route path="projects" element={<AdminProjects />} />
-        <Route path="experience" element={<AdminExperience />} />
-        <Route path="settings" element={<AdminSettings />} />
+        <Route path="inquiries" element={<AdminInquiries />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

@@ -6,6 +6,7 @@ import {
   updateProject,
   deleteProject,
 } from '../services/project.service';
+import { uploadFileToB2 } from '../services/storage.service';
 import { AuthenticatedRequest } from '../middleware/auth.middleware';
 import { ILiveUrl } from '../models/project.model';
 
@@ -38,7 +39,7 @@ function parseJsonField<T>(value: unknown): T | undefined {
   }
 }
 
-function extractMediaFields(req: Request) {
+async function uploadMediaFieldsToB2(req: Request) {
   const files = req.files as
     | { [fieldname: string]: Express.Multer.File[] }
     | undefined;
@@ -46,11 +47,32 @@ function extractMediaFields(req: Request) {
   const logoFile = files?.logo?.[0];
   const imageFiles = files?.images || [];
 
+  const [logoKey, imageKeys] = await Promise.all([
+    logoFile
+      ? uploadFileToB2(
+          logoFile.buffer,
+          logoFile.originalname,
+          logoFile.mimetype,
+          'projects/logos'
+        )
+      : Promise.resolve(undefined),
+    imageFiles.length > 0
+      ? Promise.all(
+          imageFiles.map((file) =>
+            uploadFileToB2(
+              file.buffer,
+              file.originalname,
+              file.mimetype,
+              'projects/images'
+            )
+          )
+        )
+      : Promise.resolve(undefined),
+  ]);
+
   return {
-    ...(logoFile && { logo: `/uploads/projects/${logoFile.filename}` }),
-    ...(imageFiles.length > 0 && {
-      images: imageFiles.map((f) => `/uploads/projects/${f.filename}`),
-    }),
+    ...(logoKey && { logo: logoKey }),
+    ...(imageKeys && { images: imageKeys }),
   };
 }
 
@@ -103,11 +125,13 @@ export const createProjectHandler = async (
     }
 
     const body = req.body as Record<string, unknown>;
+    const media = await uploadMediaFieldsToB2(req);
+
     const payload = {
       ...body,
       technologies: parseArrayField(body.technologies),
       liveUrls: parseJsonField<ILiveUrl[]>(body.liveUrls),
-      ...extractMediaFields(req),
+      ...media,
     };
 
     const project = await createProject(req.admin.id, payload);
@@ -124,6 +148,8 @@ export const updateProjectHandler = async (
 ): Promise<void> => {
   try {
     const body = req.body as Record<string, unknown>;
+    const media = await uploadMediaFieldsToB2(req);
+
     const payload = {
       ...body,
       ...(body.technologies !== undefined && {
@@ -132,7 +158,7 @@ export const updateProjectHandler = async (
       ...(body.liveUrls !== undefined && {
         liveUrls: parseJsonField<ILiveUrl[]>(body.liveUrls),
       }),
-      ...extractMediaFields(req),
+      ...media,
     };
 
     const project = await updateProject(String(req.params.id), payload);

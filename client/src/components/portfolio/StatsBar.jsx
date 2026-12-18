@@ -1,4 +1,11 @@
-export default function StatsBar({ stats = [], profile }) {
+const STATIC_STATS = [
+  { value: '3.5+', label: 'Years Experience' },
+  { value: '20+', label: 'Projects Shipped' },
+  { value: '100+', label: 'APIs & Integrations' },
+  { value: '10+', label: 'DBMS & DevOps Tools' },
+];
+
+export default function StatsBar({ profile }) {
   return (
     <section className="py-14 bg-[#EFE8DA] border-y border-[#D6CCB8] relative overflow-hidden">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -16,23 +23,21 @@ export default function StatsBar({ stats = [], profile }) {
           </p>
         </div>
 
-        {stats && stats.length > 0 && (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-5 pt-6 border-t border-[#E3DCCD]">
-            {stats.map((stat, idx) => (
-              <div
-                key={idx}
-                className="text-center p-6 rounded-2xl bg-[#0D1B2A] text-[#FAF7F0] group transition-all duration-300 hover:-translate-y-1 shadow-md"
-              >
-                <div className="text-3xl sm:text-4xl font-black text-white mb-1.5 group-hover:text-[#E89B7E] transition-colors">
-                  {stat.value}
-                </div>
-                <div className="text-[11px] text-[#C5D1DF] uppercase tracking-widest font-semibold">
-                  {stat.label}
-                </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-5 pt-6 border-t border-[#E3DCCD]">
+          {STATIC_STATS.map((stat, idx) => (
+            <div
+              key={idx}
+              className="text-center p-6 rounded-2xl bg-[#0D1B2A] text-[#FAF7F0] group transition-all duration-300 hover:-translate-y-1 shadow-md"
+            >
+              <div className="text-3xl sm:text-4xl font-black text-white mb-1.5 group-hover:text-[#E89B7E] transition-colors">
+                {stat.value}
               </div>
-            ))}
-          </div>
-        )}
+              <div className="text-[11px] text-[#C5D1DF] uppercase tracking-widest font-semibold">
+                {stat.label}
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   );

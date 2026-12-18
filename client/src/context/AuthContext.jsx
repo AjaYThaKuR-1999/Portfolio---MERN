@@ -32,10 +32,12 @@ export function AuthProvider({ children }) {
 
   const login = async (email, password) => {
     const res = await api.post('/auth/login', { email, password });
-    const { token, data } = res.data;
+    const payload = res.data?.data || res.data;
+    const token = payload?.token;
+    const adminData = payload?.admin || payload;
     if (token) {
       localStorage.setItem('admin_token', token);
-      setAdmin(data || { role: 'admin', email });
+      setAdmin(adminData || { role: 'admin', email });
     }
     return res.data;
   };

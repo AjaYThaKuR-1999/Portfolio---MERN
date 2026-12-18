@@ -9,6 +9,7 @@ export const login = async (
 ): Promise<void> => {
   try {
     const { email, password } = req.body as { email?: string; password?: string };
+    console.log(email, password, '1234567890')
     const result = await loginAdmin(email || '', password || '');
 
     res.status(200).json({

@@ -19,30 +19,45 @@ export function useAnalytics(enabled = true) {
     if (!enabled || location.pathname.startsWith('/admin')) return;
 
     const sessionId = getOrCreateVisitorSessionId();
-    const visitKey = `visited_${location.pathname}`;
-    if (sessionStorage.getItem(visitKey)) return;
+    const visitRecorded = sessionStorage.getItem('visit_recorded');
+    const pageKey = `viewed_${location.pathname}`;
 
-    const params = new URLSearchParams(location.search);
-    const utmSource = params.get('utm_source');
-    const referrer = utmSource || document.referrer || 'Direct';
+    const record = async () => {
+      if (!visitRecorded) {
+        const params = new URLSearchParams(location.search);
+        const utmSource = params.get('utm_source');
+        const referrer = utmSource || document.referrer || 'Direct';
 
-    const payload = {
-      sessionId,
-      path: location.pathname,
-      referrer,
-      screenResolution: `${window.screen.width}x${window.screen.height}`,
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || '',
-      language: navigator.language || '',
+        try {
+          await api.post('/analytics/visit', {
+            sessionId,
+            referrer,
+            screenResolution: `${window.screen.width}x${window.screen.height}`,
+            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || '',
+            language: navigator.language || '',
+          });
+          sessionStorage.setItem('visit_recorded', '1');
+        } catch {
+          return;
+        }
+      }
+
+      if (!sessionStorage.getItem(pageKey)) {
+        try {
+          await api.post('/analytics/event', {
+            sessionId,
+            eventType: 'page_view',
+            path: location.pathname,
+            metadata: { title: document.title },
+          });
+          sessionStorage.setItem(pageKey, '1');
+        } catch {
+          // Silently ignore telemetry errors
+        }
+      }
     };
 
-    api
-      .post('/analytics/visit', payload)
-      .then(() => {
-        sessionStorage.setItem(visitKey, '1');
-      })
-      .catch(() => {
-        // Silently ignore telemetry errors so visitor UX is never impacted
-      });
+    record();
   }, [enabled, location.pathname, location.search]);
 
   const trackEvent = useCallback(async (eventType, metadata = {}) => {

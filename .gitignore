@@ -16,11 +16,7 @@ build/
 server/.env
 client/.env
 
-# Uploads & Logs
-server/uploads/*
-!server/uploads/.gitkeep
-server/public/uploads/*
-!server/public/uploads/.gitkeep
+# Logs
 *.log
 npm-debug.log*
 

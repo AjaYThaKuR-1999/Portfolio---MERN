@@ -1,20 +1,4 @@
-import fs from 'fs';
-import path from 'path';
 import multer from 'multer';
-
-const uploadDir = path.resolve(__dirname, '../../uploads/projects');
-fs.mkdirSync(uploadDir, { recursive: true });
-
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => {
-    cb(null, uploadDir);
-  },
-  filename: (_req, file, cb) => {
-    const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
-    const ext = path.extname(file.originalname).toLowerCase();
-    cb(null, `${file.fieldname}-${uniqueSuffix}${ext}`);
-  },
-});
 
 const imageFileFilter: multer.Options['fileFilter'] = (_req, file, cb) => {
   if (file.mimetype.startsWith('image/')) {
@@ -24,11 +8,31 @@ const imageFileFilter: multer.Options['fileFilter'] = (_req, file, cb) => {
   }
 };
 
+const pdfFileFilter: multer.Options['fileFilter'] = (_req, file, cb) => {
+  if (file.mimetype === 'application/pdf') {
+    cb(null, true);
+  } else {
+    cb(new Error('Only PDF files are allowed for resume'));
+  }
+};
+
 export const uploadProjectMedia = multer({
-  storage,
+  storage: multer.memoryStorage(),
   fileFilter: imageFileFilter,
   limits: { fileSize: 5 * 1024 * 1024 },
 }).fields([
   { name: 'logo', maxCount: 1 },
   { name: 'images', maxCount: 10 },
 ]);
+
+export const uploadResumePdf = multer({
+  storage: multer.memoryStorage(),
+  fileFilter: pdfFileFilter,
+  limits: { fileSize: 5 * 1024 * 1024 },
+}).single('resume');
+
+export const uploadAvatarImage = multer({
+  storage: multer.memoryStorage(),
+  fileFilter: imageFileFilter,
+  limits: { fileSize: 5 * 1024 * 1024 },
+}).single('avatar');

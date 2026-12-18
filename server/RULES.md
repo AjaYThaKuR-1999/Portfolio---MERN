@@ -19,4 +19,4 @@ Concise rules for `server/` (Node.js + TypeScript + Express + MongoDB/Mongoose).
 
 ## 4. Scope & Storage
 - **Focused Backend**: Keep modules lean—no WebSockets, no announcements, no unnecessary abstractions.
-- **Media Storage**: Use Multer local disk (`/uploads`) in development with clean abstractions for future AWS S3 migration.
+- **Media Storage**: Parse uploads in memory with Multer (`memoryStorage`) and store all files in **Backblaze B2** via `storage.service.ts` (no local disk uploads).

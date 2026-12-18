@@ -1,5 +1,7 @@
-name: Portfolio CI
+# Workflow name shown in the GitHub Actions tab
+name: Portfolio CI/CD
 
+# Triggers: run automatically on pushes or Pull Requests targeting the main branch
 on:
   push:
     branches: [main]
@@ -7,17 +9,20 @@ on:
     branches: [main]
 
 jobs:
+  # Job 1: Verify and build the React frontend (runs in parallel with server-ci)
   client-ci:
     name: Client Build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest # Fresh Ubuntu Linux VM provided by GitHub
     defaults:
       run:
-        working-directory: client
+        working-directory: client # Run all shell commands inside /client
 
     steps:
+      # Download repository code onto the runner VM
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # Install Node.js 22 and cache npm dependencies for faster subsequent runs
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -25,23 +30,36 @@ jobs:
           cache: npm
           cache-dependency-path: client/package-lock.json
 
+      # Clean-install exact dependency versions from package-lock.json
       - name: Install dependencies
         run: npm ci
 
+      # Compile Vite production bundle (catches JSX/import/CSS build errors)
       - name: Build React app
         run: npm run build
 
+      # Save built static files so the deploy job can copy them to EC2 without rebuilding
+      - name: Upload client build artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-dist
+          path: client/dist
+
+  # Job 2: Typecheck and compile the Node.js + TypeScript backend
   server-ci:
     name: Server Typecheck & Build
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: server
+        working-directory: server # Run all shell commands inside /server
 
     steps:
+      # Download repository code onto the runner VM
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # Install Node.js 22 and cache server npm dependencies
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -49,11 +67,74 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
 
+      # Clean-install exact server dependency versions
       - name: Install dependencies
         run: npm ci
 
+      # Run strict TypeScript type-checking without emitting JS files
       - name: TypeScript typecheck
         run: npm run typecheck
 
+      # Compile TypeScript source (src/) into production JavaScript (dist/)
       - name: Compile TypeScript
         run: npm run build
+
+      # Save compiled dist/ and lockfiles so EC2 only installs production dependencies
+      - name: Upload server build artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-bundle
+          path: |
+            server/dist
+            server/package.json
+            server/package-lock.json
+
+  # Job 3: Deploy pre-built artifacts to AWS EC2 via SCP + SSH + PM2
+  deploy:
+    name: Deploy to AWS EC2
+    needs: [client-ci, server-ci] # Only deploy if BOTH client and server CI jobs succeed
+    runs-on: ubuntu-latest
+    # Safety gate: skips deploy on PRs or until ENABLE_DEPLOY=true is set in GitHub Variables
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ENABLE_DEPLOY == 'true'
+
+    steps:
+      # Pull the React dist/ artifact uploaded by client-ci
+      - name: Download client artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: client-dist
+          path: deploy/client/dist
+
+      # Pull the compiled server dist/ artifact uploaded by server-ci
+      - name: Download server artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: server-bundle
+          path: deploy/server
+
+      # Securely copy both built folders into /var/www/portfolio on EC2 over SSH
+      - name: Copy builds to EC2 via SCP
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.EC2_HOST }} # EC2 Public IPv4 from GitHub Secrets
+          username: ${{ secrets.EC2_USER }} # SSH user (e.g. ubuntu)
+          key: ${{ secrets.EC2_SSH_KEY }} # Private .pem key contents
+          source: 'deploy/*' # Upload everything inside deploy/
+          target: '/var/www/portfolio' # Destination root served by Nginx & PM2
+          strip_components: 1 # Strip leading "deploy/" folder so client/ and server/ land cleanly
+          overwrite: true # Replace previous build files
+
+      # SSH into EC2 to install runtime-only deps and restart the Node process with PM2
+      - name: Install prod deps & restart PM2 on EC2
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            set -e # Stop immediately if any command fails
+            cd /var/www/portfolio/server
+            npm ci --omit=dev # Install only production dependencies (no TypeScript/dev tools)
+            pm2 restart portfolio-api || pm2 start dist/server.js --name portfolio-api # Restart or start on first deploy
+            pm2 save # Persist PM2 process list across EC2 reboots

@@ -11,8 +11,16 @@ export const env = {
   jwtSecret: process.env.JWT_SECRET || 'dev_local_portfolio_jwt_secret_key_2026',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   adminSeed: {
-    name: process.env.ADMIN_NAME || 'Ajay Kumar',
+    name: process.env.ADMIN_NAME || 'Ajay Thakur',
     email: process.env.ADMIN_EMAIL || 'ajayrajput3355@gmail.com',
-    password: process.env.ADMIN_PASSWORD || 'ChangeMe@123',
+    password: process.env.ADMIN_PASSWORD || 'Ajay@123',
+  },
+  b2: {
+    endpoint: process.env.B2_ENDPOINT || 'https://s3.us-east-005.backblazeb2.com',
+    region: process.env.B2_REGION || 'us-east-005',
+    bucketName: process.env.B2_BUCKET_NAME || 'my-project-storage',
+    keyId: process.env.B2_KEY_ID || '',
+    appKey: process.env.B2_APP_KEY || '',
+    isPublic: process.env.B2_BUCKET_PUBLIC === 'true',
   },
 } as const;

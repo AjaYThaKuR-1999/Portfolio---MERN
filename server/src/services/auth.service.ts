@@ -23,9 +23,10 @@ export async function loginAdmin(
       throw httpError(400, 'Email and password are required');
     }
 
-    const admin = await Admin.findOne({ email: email.trim().toLowerCase() }).select(
+    const admin = await Admin.findOne({ email: email }).select(
       '+password'
     );
+    console.log(admin, '1234567890')
     if (!admin) {
       throw httpError(401, 'Invalid email or password');
     }

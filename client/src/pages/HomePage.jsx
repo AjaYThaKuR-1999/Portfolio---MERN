@@ -38,12 +38,28 @@ export default function HomePage() {
           ? projRes.value.data.data
           : [];
 
+      const liveProfile =
+        profRes.status === 'fulfilled' && profRes.value.data?.data
+          ? profRes.value.data.data
+          : null;
+
       setData((prev) => ({
         ...prev,
-        profile:
-          profRes.status === 'fulfilled' && profRes.value.data?.data
-            ? profRes.value.data.data
-            : prev.profile,
+        profile: liveProfile
+          ? {
+              ...prev.profile,
+              ...liveProfile,
+              bio: liveProfile.bio || prev.profile.bio,
+              stats:
+                Array.isArray(liveProfile.stats) && liveProfile.stats.length > 0
+                  ? liveProfile.stats
+                  : prev.profile.stats,
+              socialLinks: {
+                ...prev.profile.socialLinks,
+                ...(liveProfile.socialLinks || {}),
+              },
+            }
+          : prev.profile,
         projects: featuredProjects,
       }));
 
@@ -75,6 +91,30 @@ export default function HomePage() {
     return () => clearTimeout(timer);
   }, [location.hash]);
 
+  // Record once per session when visitor scrolls/jumps to Projects or Let's Connect
+  useEffect(() => {
+    if (sessionStorage.getItem('home_explored')) return;
+    const targets = ['projects', 'contact']
+      .map((id) => document.getElementById(id))
+      .filter(Boolean);
+    if (targets.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const hit = entries.find((entry) => entry.isIntersecting);
+        if (hit && !sessionStorage.getItem('home_explored')) {
+          sessionStorage.setItem('home_explored', '1');
+          trackEvent('home_full_scroll', { reachedSection: hit.target.id });
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.15 }
+    );
+
+    targets.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [trackEvent]);
+
   const handleResumeDownload = () => {
     trackEvent('resume_download', { source: 'portfolio' });
     if (data.profile?.resumeUrl) {
@@ -91,7 +131,7 @@ export default function HomePage() {
       <Navbar profile={data.profile} onResumeDownload={handleResumeDownload} />
       <main className="flex-1">
         <HeroSection profile={data.profile} onResumeDownload={handleResumeDownload} />
-        <StatsBar stats={data.profile?.stats} profile={data.profile} />
+        <StatsBar profile={data.profile} />
         <ExperienceSection experiences={data.experiences} />
         <SkillsSection skills={data.skills} />
         <ProjectsSection projects={data.projects} onProjectClick={handleProjectClick} />
